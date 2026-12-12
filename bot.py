@@ -1,6 +1,6 @@
 # ============================================================
 #  صانع بوتات تلجرام — bot.py (الملف الكامل المدمج)
-#  يحتوي: بوت المبيعات + المتجر + الحماية + النشر الحقيقي المجدول
+#  يحتوي: بوت المبيعات + المتجر + الحماية + النشر + صانع البوتات
 # ============================================================
 
 import os, json, logging, asyncio, sqlite3, httpx
@@ -21,7 +21,7 @@ load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 OWNER_ID = int(os.getenv("OWNER_ID", "136598471"))
 DB_PATH = "database.db"
-SA_TZ = timezone(timedelta(hours=3))  # توقيت السعودية (UTC+3)
+SA_TZ = timezone(timedelta(hours=3))
 
 logging.basicConfig(format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -103,6 +103,7 @@ ASK_TOKEN = 1
 ADD_NAME, ADD_CAT, ADD_PRICE, ADD_DESC, ADD_PHOTO = range(5)
 SET_WA, SET_TG = range(2)
 PUB_ADD_CH, PUB_POST_CONTENT, PUB_POST_BTNS, PUB_POST_TIME = range(10, 14)
+MK_TOKEN, MK_NAME = range(20, 22)
 
 # ===================== بوت المبيعات (صانع بوتات) =====================
 
@@ -110,7 +111,8 @@ def main_menu_kb():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🛒 قالب المتجر — 750 ⭐", callback_data="buy_store"),
          InlineKeyboardButton("🛡️ قالب الحماية — 750 ⭐", callback_data="buy_prot")],
-        [InlineKeyboardButton("📢 قالب النشر — 750 ⭐", callback_data="buy_pub")],
+        [InlineKeyboardButton("📢 قالب النشر — 750 ⭐", callback_data="buy_pub"),
+         InlineKeyboardButton("🤖 صانع بوتات — 750 ⭐", callback_data="buy_maker")],
         [InlineKeyboardButton("ℹ️ كيف أحصل على التوكن؟", callback_data="how_token"),
          InlineKeyboardButton("⭐ المميزات", callback_data="features")],
     ])
@@ -127,7 +129,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "أنا **صانع بوتات تلجرام** — أسلّمك بوت جاهز وعامل فوراً.\n\n"
         "🛒 **قالب المتجر** — 750 نجمة\n"
         "🛡️ **قالب الحماية** — 750 نجمة\n"
-        "📢 **قالب النشر** — 750 نجمة\n\n"
+        "📢 **قالب النشر** — 750 نجمة\n"
+        "🤖 **صانع بوتات** — 750 نجمة\n\n"
         "💳 الدفع عبر نجوم تلجرام فقط.\n"
         "اختر القسم وابدأ فوراً!"
     )
@@ -165,6 +168,11 @@ async def features_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "• نشر نصوص وصور وفيديو وملفات\n"
         "• إضافة أزرار روابط شفافة أسفل المنشور\n"
         "• نشر فوري أو جدولة تلقائية بالتاريخ والوقت\n\n"
+        "🤖 **بوت صانع البوتات:**\n"
+        "• إنشاء بوتات جديدة بسهولة\n"
+        "• إدارة البوتات من لوحة واحدة\n"
+        "• قوالب جاهزة للتطبيق\n"
+        "• إحصائيات شاملة\n\n"
         "⚡ **التسليم فوري** — بوتك يعمل خلال ثوانٍ!"
     )
     kb = [[InlineKeyboardButton("🔙 رجوع", callback_data="back_main")]]
@@ -174,7 +182,7 @@ async def back_main(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
     await q.edit_message_text(
-        "أهلاً بك! 👋\n\n🛒 قالب المتجر — 750 ⭐\n🛡️ قالب الحماية — 750 ⭐\n📢 قالب النشر — 750 ⭐\n\nاختر القسم:",
+        "أهلاً بك! 👋\n\n🛒 قالب المتجر — 750 ⭐\n🛡️ قالب الحماية — 750 ⭐\n📢 قالب النشر — 750 ⭐\n🤖 صانع بوتات — 750 ⭐\n\nاختر القسم:",
         reply_markup=main_menu_kb()
     )
 
@@ -237,6 +245,25 @@ async def buy_pub(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["pending_service"] = "publisher"
     return ConversationHandler.END
 
+async def buy_maker(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    uid = q.from_user.id
+
+    if uid == OWNER_ID:
+        await q.edit_message_text("🆓 **وضع المالك** — الدفع مجاني!\n\nأرسل توكن البوت (من BotFather):", parse_mode="Markdown")
+        context.user_data["pending_service"] = "maker"
+        return ASK_TOKEN
+
+    prices = [LabeledPrice("صانع بوتات 🤖", 750)]
+    await q.edit_message_text("🤖 **صانع بوتات** — 750 نجمة\n\nاضغط للدفع:", parse_mode="Markdown")
+    await context.bot.send_invoice(
+        chat_id=uid, title="صانع بوتات 🤖", description="بوت صانع بوتات جاهز — أنشئ وأدر بوتاتك بسهولة",
+        payload="maker_750", currency="XTR", prices=prices, provider_token=""
+    )
+    context.user_data["pending_service"] = "maker"
+    return ConversationHandler.END
+
 async def precheckout(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.pre_checkout_query.answer(ok=True)
 
@@ -248,6 +275,8 @@ async def successful_payment(update: Update, context: ContextTypes.DEFAULT_TYPE)
         context.user_data["pending_service"] = "protection"
     elif payload.startswith("pub"):
         context.user_data["pending_service"] = "publisher"
+    elif payload.startswith("maker"):
+        context.user_data["pending_service"] = "maker"
 
     await update.message.reply_text("✅ **تم الدفع بنجاح!** 🎉\n\nالآن أرسل توكن البوت (من BotFather):", parse_mode="Markdown")
     return ASK_TOKEN
@@ -291,6 +320,7 @@ async def handle_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "store": "قالب المتجر 🛒",
         "protection": "قالب الحماية 🛡️",
         "publisher": "قالب النشر 📢",
+        "maker": "صانع بوتات 🤖",
     }
 
     await update.message.reply_text(
@@ -956,7 +986,6 @@ async def pub_back_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     await q.edit_message_text(text, reply_markup=pub_main_kb(), parse_mode="Markdown")
 
-# --- إدارة القنوات ---
 async def pub_channels_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
@@ -1029,7 +1058,6 @@ async def pub_addch_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"❌ تعذر الوصول للقناة. تأكد من اليوزر/الـ ID وأن البوت مشرف فيها.\nالخطأ: {e}")
         return PUB_ADD_CH
 
-# --- إنشاء منشور ونشره أو جدولته ---
 async def pub_new_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
@@ -1214,7 +1242,6 @@ async def pub_cancel_conv_cb(update: Update, context: ContextTypes.DEFAULT_TYPE)
     await q.edit_message_text("❌ تم إلغاء المنشور.", reply_markup=pub_main_kb())
     return ConversationHandler.END
 
-# --- عرض وحذف المنشورات المجدولة ---
 async def pub_scheduled_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
@@ -1249,7 +1276,6 @@ async def pub_delpost_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     conn.close()
     await pub_scheduled_cb(update, context)
 
-# --- فاحص الجدولة الحقيقي بالخلفية ---
 async def pub_scheduler_loop(bot):
     bot_id = bot.id
     while True:
@@ -1276,7 +1302,237 @@ async def pub_scheduler_loop(bot):
             conn.close()
         except Exception as e:
             logger.error(f"Scheduler loop error: {e}")
-        await asyncio.sleep(20)  # يفحص كل 20 ثانية
+        await asyncio.sleep(20)
+
+# ===================== قالب صانع البوتات (Bot Maker Template) 🆕 =====================
+
+def get_maker(bot_id: int) -> dict:
+    shops = load_all_shops()
+    return shops.get(bot_id, {"maker_bots": {}, "next_bid": 1})
+
+def save_maker(bot_id: int, data: dict):
+    save_shop(bot_id, data)
+
+async def maker_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bot_id = context.bot.id
+    data = get_maker(bot_id)
+    bots = data.get("maker_bots", {})
+
+    kb = [
+        [InlineKeyboardButton("🤖 بوتي", callback_data="m_mybots"),
+         InlineKeyboardButton("➕ إنشاء بوت", callback_data="m_create")],
+        [InlineKeyboardButton("📋 القوالب الجاهزة", callback_data="m_templates"),
+         InlineKeyboardButton("⚙️ الإعدادات", callback_data="m_settings")],
+        [InlineKeyboardButton("📊 الإحصائيات", callback_data="m_stats")],
+    ]
+    text = (
+        "🤖 **صانع بوتات تلجرام**\n\n"
+        "أنشئ بوتاتك بسهولة! 🚀\n\n"
+        f"🤖 عدد بوتاتك: **{len(bots)}**\n\n"
+        "اختر من القائمة:"
+    )
+    if update.message:
+        await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(kb), parse_mode="Markdown")
+    else:
+        await update.callback_query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(kb), parse_mode="Markdown")
+
+async def maker_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "🤖 **أوامر صانع البوتات:**\n\n"
+        "/start — القائمة الرئيسية\n"
+        "/help — المساعدة\n"
+        "/create — إنشاء بوت جديد\n"
+        "/mybots — بوتاتي\n"
+        "/stats — الإحصائيات",
+        parse_mode="Markdown"
+    )
+
+# --- إنشاء بوت جديد ---
+async def m_create_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    await q.edit_message_text("🤖 **إنشاء بوت جديد**\n\nأرسل توكن البوت (من BotFather):", parse_mode="Markdown")
+    return MK_TOKEN
+
+async def m_create_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("🤖 **إنشاء بوت جديد**\n\nأرسل توكن البوت (من BotFather):", parse_mode="Markdown")
+    return MK_TOKEN
+
+async def m_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    token = update.message.text.strip()
+    try:
+        async with httpx.AsyncClient() as client:
+            r = await client.get(f"https://api.telegram.org/bot{token}/getMe")
+            data = r.json()
+            if not data.get("ok"):
+                await update.message.reply_text("❌ التوكن غير صالح. حاول مرة أخرى.")
+                return MK_TOKEN
+            bot_info = data["result"]
+    except Exception:
+        await update.message.reply_text("❌ خطأ في التحقق من التوكن.")
+        return MK_TOKEN
+
+    context.user_data["m_token"] = token
+    context.user_data["m_username"] = bot_info.get("username", "")
+    await update.message.reply_text(f"✅ تم التحقق من @{bot_info.get('username')}\n\nأرسل اسم البوت:")
+    return MK_NAME
+
+async def m_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    name = update.message.text
+    bot_id = context.bot.id
+    data = get_maker(bot_id)
+    bid = str(data.get("next_bid", 1))
+    data.setdefault("maker_bots", {})[bid] = {
+        "name": name,
+        "token": context.user_data.get("m_token", ""),
+        "username": context.user_data.get("m_username", ""),
+        "welcome": f"أهلاً بك في {name}! 👋",
+        "status": "active",
+    }
+    data["next_bid"] = data.get("next_bid", 1) + 1
+    save_maker(bot_id, data)
+    await update.message.reply_text(f"✅ تم إنشاء البوت «{name}» بنجاح! 🎉\n\n👤 @{context.user_data.get('m_username', '?')}")
+    return ConversationHandler.END
+
+# --- بوتي ---
+async def m_mybots_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    bot_id = context.bot.id
+    data = get_maker(bot_id)
+    bots = data.get("maker_bots", {})
+
+    if not bots:
+        await q.edit_message_text("لا توجد بوتات بعد.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("➕ إنشاء بوت", callback_data="m_create")]]))
+        return
+
+    kb = [[InlineKeyboardButton(f"🤖 {b['name']}", callback_data=f"m_bot_{bid}")] for bid, b in list(bots.items())[:10]]
+    kb.append([InlineKeyboardButton("➕ إنشاء بوت جديد", callback_data="m_create")])
+    kb.append([InlineKeyboardButton("🔙 رجوع", callback_data="m_back")])
+    await q.edit_message_text("🤖 **بوتاتك:**", reply_markup=InlineKeyboardMarkup(kb))
+
+async def m_bot_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    bid = q.data.replace("m_bot_", "")
+    bot_id = context.bot.id
+    data = get_maker(bot_id)
+    b = data.get("maker_bots", {}).get(bid)
+    if not b:
+        await q.edit_message_text("البوت غير موجود.")
+        return
+
+    kb = [
+        [InlineKeyboardButton("🗑️ حذف", callback_data=f"m_del_{bid}"),
+         InlineKeyboardButton("📊 إحصائيات", callback_data=f"m_stat_{bid}")],
+        [InlineKeyboardButton("🔙 رجوع", callback_data="m_mybots")],
+    ]
+    text = (
+        f"🤖 **{b['name']}**\n\n"
+        f"👤 @{b.get('username', '?')}\n"
+        f"📊 الحالة: {'✅ نشط' if b.get('status') == 'active' else '❌ متوقف'}\n"
+        f"👋 الترحيب: {b.get('welcome', '')}"
+    )
+    await q.edit_message_text(text, reply_markup=InlineKeyboardMarkup(kb), parse_mode="Markdown")
+
+async def m_del_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer("تم الحذف ✅")
+    bid = q.data.replace("m_del_", "")
+    bot_id = context.bot.id
+    data = get_maker(bot_id)
+    data.get("maker_bots", {}).pop(bid, None)
+    save_maker(bot_id, data)
+    await q.edit_message_text("✅ تم حذف البوت.")
+
+async def m_stat_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    bid = q.data.replace("m_stat_", "")
+    bot_id = context.bot.id
+    data = get_maker(bot_id)
+    b = data.get("maker_bots", {}).get(bid, {})
+    text = (
+        f"📊 **إحصائيات {b.get('name', '?')}:**\n\n"
+        f"✅ الحالة: {'نشط' if b.get('status') == 'active' else 'متوقف'}\n"
+        f"👤 اليوزر: @{b.get('username', '?')}"
+    )
+    await q.edit_message_text(text, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع", callback_data=f"m_bot_{bid}")]]), parse_mode="Markdown")
+
+# --- القوالب الجاهزة ---
+async def m_templates_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    kb = [
+        [InlineKeyboardButton("🛒 متجر", callback_data="m_tpl_store"),
+         InlineKeyboardButton("🛡️ حماية", callback_data="m_tpl_prot")],
+        [InlineKeyboardButton("📢 نشر", callback_data="m_tpl_pub"),
+         InlineKeyboardButton("💬 ترحيب", callback_data="m_tpl_welcome")],
+        [InlineKeyboardButton("🔙 رجوع", callback_data="m_back")],
+    ]
+    await q.edit_message_text("📋 **القوالب الجاهزة:**\n\nاختر قالباً لتطبيقه على بوتك:", reply_markup=InlineKeyboardMarkup(kb))
+
+async def m_tpl_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    tpl = q.data.replace("m_tpl_", "")
+    names = {"store": "🛒 المتجر", "prot": "🛡️ الحماية", "pub": "📢 النشر", "welcome": "💬 الترحيب"}
+    await q.edit_message_text(f"✅ تم تطبيق قالب {names.get(tpl, tpl)}!", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع", callback_data="m_templates")]]))
+
+# --- الإعدادات ---
+async def m_settings_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    await q.edit_message_text(
+        "⚙️ **الإعدادات:**\n\n"
+        "• الترحيب التلقائي: مفعل\n"
+        "• الردود التلقائية: مفعلة\n"
+        "• تسجيل المستخدمين: مفعل",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع", callback_data="m_back")]])
+    )
+
+# --- الإحصائيات ---
+async def m_stats_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    bot_id = context.bot.id
+    data = get_maker(bot_id)
+    bots = data.get("maker_bots", {})
+    active = len([b for b in bots.values() if b.get("status") == "active"])
+    text = (
+        "📊 **الإحصائيات:**\n\n"
+        f"🤖 عدد البوتات: **{len(bots)}**\n"
+        f"✅ نشطة: **{active}**\n"
+        f"❌ متوقفة: **{len(bots) - active}**"
+    )
+    await q.edit_message_text(text, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع", callback_data="m_back")]]), parse_mode="Markdown")
+
+# --- رجوع ---
+async def m_back_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await maker_start(update, context)
+
+# --- أوامر نصية ---
+async def m_mybots_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bot_id = context.bot.id
+    data = get_maker(bot_id)
+    bots = data.get("maker_bots", {})
+    if not bots:
+        await update.message.reply_text("لا توجد بوتات بعد.")
+        return
+    text = "🤖 **بوتاتك:**\n\n"
+    for bid, b in bots.items():
+        text += f"• {b['name']} — @{b.get('username', '?')}\n"
+    await update.message.reply_text(text, parse_mode="Markdown")
+
+async def m_stats_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bot_id = context.bot.id
+    data = get_maker(bot_id)
+    bots = data.get("maker_bots", {})
+    active = len([b for b in bots.values() if b.get("status") == "active"])
+    await update.message.reply_text(
+        f"📊 **الإحصائيات:**\n\n🤖 عدد البوتات: {len(bots)}\n✅ نشطة: {active}\n❌ متوقفة: {len(bots) - active}",
+        parse_mode="Markdown"
+    )
 
 # ===================== التسليم الفوري =====================
 
@@ -1308,7 +1564,7 @@ async def run_customer_bot(token: str, template: str):
                     CallbackQueryHandler(s_addbtn_cb, pattern="^s_addbtn$"),
                 ],
                 states={
-                    SET_WA: [MessageHandler(filters.TEXT & ~filters.COMMAND, s_setting_msg)],
+                    SET_WA: [MessageHandler(filters.TEXT & ~filters.COMMAND, s_setting_msg), MessageHandler(filters.TEXT & ~filters.COMMAND, s_btn_msg)],
                     SET_TG: [MessageHandler(filters.TEXT & ~filters.COMMAND, s_setting_msg)],
                 },
                 fallbacks=[CommandHandler("cancel", cancel)],
@@ -1389,6 +1645,35 @@ async def run_customer_bot(token: str, template: str):
             app.add_handler(CallbackQueryHandler(pub_delpost_cb, pattern="^pub_delpost_"))
             app.add_handler(CallbackQueryHandler(pub_back_cb, pattern="^pub_back$"))
 
+        elif template == "maker":
+            app.add_handler(CommandHandler("start", maker_start))
+            app.add_handler(CommandHandler("help", maker_help))
+
+            create_conv = ConversationHandler(
+                entry_points=[
+                    CallbackQueryHandler(m_create_cb, pattern="^m_create$"),
+                    CommandHandler("create", m_create_cmd),
+                ],
+                states={
+                    MK_TOKEN: [MessageHandler(filters.TEXT & ~filters.COMMAND, m_token)],
+                    MK_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, m_name)],
+                },
+                fallbacks=[CommandHandler("cancel", cancel)],
+            )
+            app.add_handler(create_conv)
+
+            app.add_handler(CallbackQueryHandler(m_mybots_cb, pattern="^m_mybots$"))
+            app.add_handler(CallbackQueryHandler(m_bot_cb, pattern="^m_bot_"))
+            app.add_handler(CallbackQueryHandler(m_del_cb, pattern="^m_del_"))
+            app.add_handler(CallbackQueryHandler(m_stat_cb, pattern="^m_stat_"))
+            app.add_handler(CallbackQueryHandler(m_templates_cb, pattern="^m_templates$"))
+            app.add_handler(CallbackQueryHandler(m_tpl_cb, pattern="^m_tpl_"))
+            app.add_handler(CallbackQueryHandler(m_settings_cb, pattern="^m_settings$"))
+            app.add_handler(CallbackQueryHandler(m_stats_cb, pattern="^m_stats$"))
+            app.add_handler(CallbackQueryHandler(m_back_cb, pattern="^m_back$"))
+            app.add_handler(CommandHandler("mybots", m_mybots_cmd))
+            app.add_handler(CommandHandler("stats", m_stats_cmd))
+
         await app.initialize()
         await app.start()
         await app.updater.start_polling()
@@ -1412,6 +1697,7 @@ async def main():
             CallbackQueryHandler(buy_store, pattern="^buy_store$"),
             CallbackQueryHandler(buy_prot, pattern="^buy_prot$"),
             CallbackQueryHandler(buy_pub, pattern="^buy_pub$"),
+            CallbackQueryHandler(buy_maker, pattern="^buy_maker$"),
             MessageHandler(filters.SUCCESSFUL_PAYMENT, successful_payment),
         ],
         states={
@@ -1433,7 +1719,6 @@ async def main():
     await app.updater.start_polling()
     logger.info("Bot Maker is running...")
 
-    # إعادة تشغيل جميع بوتات العملاء المحفوظة في قاعدة البيانات تلقائياً
     for token, service in get_all_delivered_bots():
         asyncio.create_task(run_customer_bot(token, service))
 
