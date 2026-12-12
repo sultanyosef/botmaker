@@ -1,5 +1,5 @@
 # ============================================================
-#  صانع بوتات تلجرام — bot.py (الملف الكامل المدمج)
+#  صانع بوتات تلجرام — bot.py (الملف الكامل)
 #  يحتوي: بوت المبيعات + المتجر + الحماية + النشر
 # ============================================================
 
@@ -99,7 +99,6 @@ def get_all_delivered_bots() -> list:
     return [(r["token"], r["service"]) for r in rows if r["token"]]
 
 # ===================== STATES =====================
-ASK_TOKEN = 1
 ADD_NAME, ADD_CAT, ADD_PRICE, ADD_DESC, ADD_PHOTO = range(5)
 SET_WA, SET_TG = range(2)
 PUB_ADD_CH, PUB_POST_CONTENT, PUB_POST_BTNS, PUB_POST_TIME = range(10, 14)
@@ -188,7 +187,7 @@ async def buy_store(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if uid == OWNER_ID:
         await q.edit_message_text("🆓 **وضع المالك** — الدفع مجاني!\n\nأرسل توكن البوت (من BotFather):", parse_mode="Markdown")
         context.user_data["pending_service"] = "store"
-        return ASK_TOKEN
+        return
 
     prices = [LabeledPrice("قالب المتجر 🛒", 750)]
     await q.edit_message_text("🛒 **قالب المتجر** — 750 نجمة\n\nاضغط للدفع:", parse_mode="Markdown")
@@ -197,7 +196,6 @@ async def buy_store(update: Update, context: ContextTypes.DEFAULT_TYPE):
         payload="store_750", currency="XTR", prices=prices, provider_token=""
     )
     context.user_data["pending_service"] = "store"
-    return ConversationHandler.END
 
 async def buy_prot(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
@@ -207,7 +205,7 @@ async def buy_prot(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if uid == OWNER_ID:
         await q.edit_message_text("🆓 **وضع المالك** — الدفع مجاني!\n\nأرسل توكن البوت (من BotFather):", parse_mode="Markdown")
         context.user_data["pending_service"] = "protection"
-        return ASK_TOKEN
+        return
 
     prices = [LabeledPrice("قالب الحماية 🛡️", 750)]
     await q.edit_message_text("🛡️ **قالب الحماية** — 750 نجمة\n\nاضغط للدفع:", parse_mode="Markdown")
@@ -216,7 +214,6 @@ async def buy_prot(update: Update, context: ContextTypes.DEFAULT_TYPE):
         payload="prot_750", currency="XTR", prices=prices, provider_token=""
     )
     context.user_data["pending_service"] = "protection"
-    return ConversationHandler.END
 
 async def buy_pub(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
@@ -226,16 +223,15 @@ async def buy_pub(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if uid == OWNER_ID:
         await q.edit_message_text("🆓 **وضع المالك** — الدفع مجاني!\n\nأرسل توكن البوت (من BotFather):", parse_mode="Markdown")
         context.user_data["pending_service"] = "publisher"
-        return ASK_TOKEN
+        return
 
     prices = [LabeledPrice("قالب النشر 📢", 750)]
     await q.edit_message_text("📢 **قالب النشر** — 750 نجمة\n\nاضغط للدفع:", parse_mode="Markdown")
     await context.bot.send_invoice(
-        chat_id=uid, title="قالب النشر 📢", description="بوت نشر وجدولة منشورات القنوات مع أزرار شفافة",
+        chat_id=uid, title="قالب النشر 📢", description="بوت نشر وجدولة منشورات القنوات",
         payload="pub_750", currency="XTR", prices=prices, provider_token=""
     )
     context.user_data["pending_service"] = "publisher"
-    return ConversationHandler.END
 
 async def precheckout(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.pre_checkout_query.answer(ok=True)
@@ -250,11 +246,13 @@ async def successful_payment(update: Update, context: ContextTypes.DEFAULT_TYPE)
         context.user_data["pending_service"] = "publisher"
 
     await update.message.reply_text("✅ **تم الدفع بنجاح!** 🎉\n\nالآن أرسل توكن البوت (من BotFather):", parse_mode="Markdown")
-    return ASK_TOKEN
 
 # ===================== استلام التوكن + التسليم الفوري =====================
 
 async def handle_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if "pending_service" not in context.user_data:
+        return
+
     token = update.message.text.strip()
     uid = update.effective_user.id
 
@@ -264,11 +262,11 @@ async def handle_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
             data = r.json()
             if not data.get("ok"):
                 await update.message.reply_text("❌ التوكن غير صالح. تأكد من نسخه بشكل صحيح.")
-                return ASK_TOKEN
+                return
             bot_info = data["result"]
     except Exception:
         await update.message.reply_text("❌ حدث خطأ في التحقق من التوكن. حاول مرة أخرى.")
-        return ASK_TOKEN
+        return
 
     if uid != OWNER_ID:
         conn = get_db()
@@ -276,7 +274,7 @@ async def handle_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
         conn.close()
         if existing:
             await update.message.reply_text("❌ هذا التوكن مستخدم مسبقاً. كل توكن = شراء جديد.")
-            return ASK_TOKEN
+            return
 
     service = context.user_data.get("pending_service", "store")
 
@@ -300,11 +298,11 @@ async def handle_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"🚀 بوتك يعمل الآن! أرسل /start له.",
         parse_mode="Markdown"
     )
-    return ConversationHandler.END
+    context.user_data.pop("pending_service", None)
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("تم الإلغاء.")
-    return ConversationHandler.END
+    context.user_data.pop("pending_service", None)
 
 # ===================== قالب المتجر (Store Template) =====================
 
@@ -1403,22 +1401,13 @@ async def main():
     init_db()
     app = Application.builder().token(BOT_TOKEN).build()
 
-    conv_sell = ConversationHandler(
-        entry_points=[
-            CallbackQueryHandler(buy_store, pattern="^buy_store$"),
-            CallbackQueryHandler(buy_prot, pattern="^buy_prot$"),
-            CallbackQueryHandler(buy_pub, pattern="^buy_pub$"),
-            MessageHandler(filters.SUCCESSFUL_PAYMENT, successful_payment),
-        ],
-        states={
-            ASK_TOKEN: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_token)],
-        },
-        fallbacks=[CommandHandler("cancel", cancel)],
-    )
-
     app.add_handler(CommandHandler("start", start))
     app.add_handler(PreCheckoutQueryHandler(precheckout))
-    app.add_handler(conv_sell)
+    app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, successful_payment))
+    app.add_handler(CallbackQueryHandler(buy_store, pattern="^buy_store$"))
+    app.add_handler(CallbackQueryHandler(buy_prot, pattern="^buy_prot$"))
+    app.add_handler(CallbackQueryHandler(buy_pub, pattern="^buy_pub$"))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_token))
     app.add_handler(CallbackQueryHandler(how_token_cb, pattern="^how_token$"))
     app.add_handler(CallbackQueryHandler(features_cb, pattern="^features$"))
     app.add_handler(CallbackQueryHandler(back_main, pattern="^back_main$"))
