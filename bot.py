@@ -23,7 +23,7 @@ OWNER_ID = int(os.getenv("OWNER_ID", "136598471"))
 logging.basicConfig(format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# ===================== DATABASE (مدمجة) =====================
+# ===================== DATABASE =====================
 DB_PATH = "database.db"
 
 def get_db():
@@ -59,7 +59,6 @@ def init_db():
         id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER,
         bot_token TEXT, bot_username TEXT, template_key TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-    # جداول مكافحة النصب
     conn.execute("""CREATE TABLE IF NOT EXISTS scammers (
         id INTEGER PRIMARY KEY AUTOINCREMENT, bot_id INTEGER,
         reported_username TEXT, reporter_id INTEGER,
@@ -76,11 +75,9 @@ def init_db():
     conn.execute("""CREATE TABLE IF NOT EXISTS warnings (
         id INTEGER PRIMARY KEY AUTOINCREMENT, bot_id INTEGER,
         user_id INTEGER, chat_id INTEGER, warn_count INTEGER DEFAULT 0)""")
-    # علاج الأعمدة
     _heal(conn, "templates", {"template_key": "TEXT", "price_stars": "INTEGER", "emoji": "TEXT", "name_ar": "TEXT", "name_en": "TEXT"})
     _heal(conn, "customers", {"lang": "TEXT"})
     _heal(conn, "orders", {"template_key": "TEXT", "token": "TEXT", "status": "TEXT"})
-    # إدراج القوالب
     templates = [
         ("store", "قالب المتجر", "Store Bot", 750, "🛒"),
         ("protection", "قالب الحماية", "Protection Bot", 750, "🛡️"),
@@ -102,18 +99,6 @@ def save_shop(bot_id, data_type, data_key, data_value):
     else:
         conn.execute("INSERT INTO shop_data (bot_id,data_type,data_key,data_value) VALUES (?,?,?,?)", (bot_id, data_type, data_key, data_value))
     conn.commit(); conn.close()
-
-def load_all_shops():
-    conn = get_db()
-    rows = conn.execute("SELECT * FROM shop_data").fetchall()
-    conn.close()
-    return rows
-
-def get_all_delivered_bots():
-    conn = get_db()
-    rows = conn.execute("SELECT * FROM delivered_bots").fetchall()
-    conn.close()
-    return rows
 
 # ===================== LANGUAGE SYSTEM =====================
 TEXTS = {
@@ -175,8 +160,7 @@ def lang_kb():
          InlineKeyboardButton("🇬🇧 English", callback_data="lang_en")]
     ])
 
-# ===================== SALES BOT (بوت المبيعات) =====================
-
+# ===================== SALES BOT =====================
 def main_kb(lang):
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🛒 المتجر — 750⭐" if lang=="ar" else "🛒 Store — 750⭐", callback_data="buy_store")],
@@ -243,25 +227,18 @@ async def back_main_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lang = get_lang(q.from_user.id)
     await q.edit_message_text(t("welcome", lang), reply_markup=main_kb(lang))
 
-# ---- BUY BUTTONS (مستقلة خارج ConversationHandler) ----
 async def buy_store_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _buy_cb(update, context, "store")
-
 async def buy_prot_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _buy_cb(update, context, "protection")
-
 async def buy_pub_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _buy_cb(update, context, "publisher")
-
 async def buy_lib_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _buy_cb(update, context, "library")
-
 async def buy_ads_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _buy_cb(update, context, "ads")
-
 async def buy_quran_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _buy_cb(update, context, "quran")
-
 async def buy_anti_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _buy_cb(update, context, "anti")
 
@@ -271,14 +248,12 @@ async def _buy_cb(update: Update, context: ContextTypes.DEFAULT_TYPE, template_k
     lang = get_lang(uid)
     price = PRICES[template_key]
     name = NAMES[template_key][0] if lang == "ar" else NAMES[template_key][1]
-
     if uid == OWNER_ID:
         context.user_data["pending_service"] = template_key
         await q.answer()
         kb = [[InlineKeyboardButton(t("back", lang), callback_data="back_main")]]
         await q.edit_message_text(f"🆓 {name}\n\n{t('send_token', lang)}", reply_markup=InlineKeyboardMarkup(kb))
         return
-
     context.user_data["pending_service"] = template_key
     await q.answer()
     prices = [LabeledPrice(f"{name}", price)]
@@ -291,7 +266,6 @@ async def _buy_cb(update: Update, context: ContextTypes.DEFAULT_TYPE, template_k
         prices=prices,
     )
 
-# ---- PAYMENT ----
 async def pre_checkout_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.pre_checkout_query
     await query.answer(ok=True)
@@ -304,7 +278,6 @@ async def successful_payment_cb(update: Update, context: ContextTypes.DEFAULT_TY
     context.user_data["pending_service"] = template_key
     await update.message.reply_text(t("send_token", lang))
 
-# ---- TOKEN HANDLER ----
 async def handle_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if "pending_service" not in context.user_data:
         return
@@ -312,8 +285,6 @@ async def handle_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     lang = get_lang(uid)
     template_key = context.user_data["pending_service"]
-
-    # فحص التوكن عبر getMe
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             r = await client.get(f"https://api.telegram.org/bot{token}/getMe")
@@ -326,8 +297,6 @@ async def handle_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except:
         await update.message.reply_text(t("token_invalid", lang))
         return
-
-    # فحص التكرار (المالك مستثنى)
     if uid != OWNER_ID:
         conn = get_db()
         existing = conn.execute("SELECT id FROM delivered_bots WHERE bot_token=?", (token,)).fetchone()
@@ -335,22 +304,16 @@ async def handle_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if existing:
             await update.message.reply_text(t("token_duplicate", lang))
             return
-
-    # حفظ التسليم
     conn = get_db()
     conn.execute("INSERT INTO orders (user_id,template_key,token,status) VALUES (?,?,?,?)",
                  (uid, template_key, token, "delivered"))
     conn.execute("INSERT INTO delivered_bots (owner_id,bot_token,bot_username,template_key) VALUES (?,?,?,?)",
                  (uid, token, bot_username, template_key))
     conn.commit(); conn.close()
-
     del context.user_data["pending_service"]
     name = NAMES[template_key][0] if lang == "ar" else NAMES[template_key][1]
     await update.message.reply_text(t("delivering", lang))
-
-    # تشغيل البوت الجديد
     asyncio.create_task(run_customer_bot(token, template_key))
-
     await update.message.reply_text(
         t("delivered", lang).format(bot_username=bot_username, template=name)
     )
@@ -360,7 +323,6 @@ async def run_customer_bot(token, template):
     app = Application.builder().token(token).build()
 
     if template == "store":
-        # ===== STORE TEMPLATE =====
         app.add_handler(CommandHandler("start", store_start))
         app.add_handler(CommandHandler("help", store_start))
         app.add_handler(CommandHandler("addproduct", store_addproduct_cmd))
@@ -471,21 +433,11 @@ async def run_customer_bot(token, template):
         app.add_handler(CallbackQueryHandler(quran_juz_cb, pattern="^q_juz$"))
         app.add_handler(CallbackQueryHandler(quran_back_cb, pattern="^q_back$"))
         app.add_handler(CallbackQueryHandler(noop_cb, pattern="^noop$"))
-        # ===== أزرار الصوت =====
         app.add_handler(CallbackQueryHandler(quran_ayah_audio, pattern="^q_audio_"))
         app.add_handler(CallbackQueryHandler(quran_surah_audio, pattern="^q_suraudio_"))
         app.add_handler(CallbackQueryHandler(quran_pick_reciter, pattern="^q_rec_"))
         app.add_handler(CallbackQueryHandler(quran_audio_menu, pattern="^q_audio_menu$"))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, quran_handle_msg))
-
-        # ✅ أوامر القائمة /start و /help
-        async def quran_post_init(application):
-            await application.bot.set_my_commands([
-                ("start", "🚀 ابدأ"),
-                ("help", "ℹ️ مساعدة"),
-            ])
-            await application.bot.set_chat_menu_button(menu_button=MenuButtonCommands())
-        app.post_init = quran_post_init
 
     elif template == "anti":
         init_anti_db()
@@ -507,19 +459,16 @@ async def run_customer_bot(token, template):
         app.add_handler(CallbackQueryHandler(anti_rm_cb, pattern="^a_rm_"))
         app.add_handler(CallbackQueryHandler(anti_back_cb, pattern="^a_back$"))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, anti_handle_msg))
-        app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, anti_scan_msg))
 
     await app.initialize()
     await app.start()
     await app.updater.start_polling()
     logger.info(f"Customer bot started: {template}")
 
-# ===================== NOOP =====================
 async def noop_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.callback_query.answer()
 
 # ===================== STORE TEMPLATE =====================
-
 STORE_TEXTS = {
     "welcome": {"ar": "🛒 **أهلاً بك في متجرنا!**\n\nاختر من القائمة:", "en": "🛒 **Welcome to our store!**\n\nChoose from menu:"},
     "products": {"ar": "📦 المنتجات:", "en": "📦 Products:"},
@@ -602,7 +551,6 @@ async def store_changelang(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     await q.edit_message_text("🌐 اختر اللغة / Select Language:", reply_markup=lang_kb())
 
-# ---- Products ----
 async def store_products_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     lang = get_lang(q.from_user.id)
@@ -646,6 +594,7 @@ async def store_product_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     lang = get_lang(q.from_user.id)
     pid = int(q.data.replace("s_product_", ""))
+    bot_id = context.bot.id
     conn = get_db()
     p = conn.execute("SELECT * FROM shop_data WHERE id=?", (pid,)).fetchone()
     conn.close()
@@ -742,7 +691,6 @@ async def store_search_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.edit_message_text(st("search", lang), reply_markup=InlineKeyboardMarkup(kb))
     context.user_data["s_searching"] = True
 
-# ---- Orders ----
 async def store_myorders_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     lang = get_lang(q.from_user.id)
@@ -750,27 +698,20 @@ async def store_myorders_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.edit_message_text(st("myorders", lang) + "\n\n" + st("no_orders", lang), reply_markup=InlineKeyboardMarkup(kb))
 
 async def store_order_status_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query; await q.answer()
-
+    await update.callback_query.answer()
 async def store_setstatus_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query; await q.answer("✅")
-
-# ---- Contact ----
+    await update.callback_query.answer("✅")
 async def store_wa_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.callback_query.answer("📱")
-
 async def store_tg_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.callback_query.answer("📨")
-
 async def store_custom_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.callback_query.answer()
-
 async def store_back_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     lang = get_lang(q.from_user.id)
     await q.edit_message_text(st("welcome", lang), reply_markup=store_kb(lang, context.bot.id), parse_mode="Markdown")
 
-# ---- Admin Commands ----
 async def store_addproduct_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != OWNER_ID: return
     lang = get_lang(update.effective_user.id)
@@ -792,9 +733,7 @@ async def store_products_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE)
     await update.message.reply_text(text)
 
 async def store_cart_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    class FakeQ:
-        callback_query = type('', (), {'data': 's_cart', 'answer': lambda s: None, 'edit_message_text': lambda s, **k: None, 'from_user': update.effective_user, 'message': update.message})()
-    await store_cart_cb(FakeQ.callback_query, context)
+    await update.message.reply_text(st("cart", get_lang(update.effective_user.id)))
 
 async def store_myorders_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(st("myorders", get_lang(update.effective_user.id)))
@@ -855,12 +794,10 @@ async def store_buttons(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text += f"• {b['data_key']} → {b['data_value']}\n"
     await update.message.reply_text(text)
 
-# ---- Message Handlers ----
 async def store_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     lang = get_lang(uid)
     text = update.message.text.strip()
-
     if context.user_data.get("s_adding"):
         step = context.user_data["s_adding"]
         if step == "name":
@@ -880,19 +817,16 @@ async def store_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data["s_adding"] = "photo"
             await update.message.reply_text(st("add_photo", lang))
         return
-
     if context.user_data.get("s_setwa"):
         save_shop(context.bot.id, "contact", "whatsapp", text)
         context.user_data.pop("s_setwa", None)
         await update.message.reply_text("✅")
         return
-
     if context.user_data.get("s_settg"):
         save_shop(context.bot.id, "contact", "telegram", text)
         context.user_data.pop("s_settg", None)
         await update.message.reply_text("✅")
         return
-
     if context.user_data.get("s_addbtn"):
         step = context.user_data["s_addbtn"]
         if step == "label":
@@ -905,7 +839,6 @@ async def store_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data.pop("s_btn_label", None)
             await update.message.reply_text(st("btn_added", lang))
         return
-
     if context.user_data.get("s_searching"):
         context.user_data.pop("s_searching", None)
         bot_id = context.bot.id
@@ -939,7 +872,6 @@ async def store_handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await update.message.reply_text(st("product_added", get_lang(update.effective_user.id)))
 
 # ===================== PROTECTION TEMPLATE =====================
-
 async def prot_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     if not has_lang(uid):
@@ -960,7 +892,16 @@ async def prot_lang_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lang = q.data.replace("p_lang_", "").replace("lang_", "")
     set_lang(q.from_user.id, lang)
     await q.answer("✅")
-    await prot_start(update, context)
+    lang = get_lang(q.from_user.id)
+    if lang == "ar":
+        text = "🛡️ **بوت الحماية**\n\nأهلاً! أنا هنا لحماية مجموعتك.\n\n• تحذيرات • حظر • كتم\n• قواعد • ترحيب • مضاد للفيضان"
+    else:
+        text = "🛡️ **Protection Bot**\n\nWelcome! I protect your group.\n\n• Warnings • Ban • Mute\n• Rules • Welcome • Anti-flood"
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("⚙️ الإعدادات" if lang=="ar" else "⚙️ Settings", callback_data="p_settings")],
+        [InlineKeyboardButton("🌐", callback_data="lang_ar")],
+    ])
+    await q.edit_message_text(text, reply_markup=kb, parse_mode="Markdown")
 
 async def prot_settings_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
@@ -975,10 +916,8 @@ async def prot_settings_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def prot_antiflood_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.callback_query.answer("✅")
-
 async def prot_antilink_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.callback_query.answer("✅")
-
 async def prot_back_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     await prot_start(update, context)
@@ -1070,7 +1009,6 @@ async def prot_scan_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
             break
 
 # ===================== PUBLISHER TEMPLATE =====================
-
 async def pub_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lang = get_lang(update.effective_user.id)
     if lang == "ar":
@@ -1138,7 +1076,6 @@ async def pub_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     pass
 
 # ===================== LIBRARY TEMPLATE =====================
-
 async def lib_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lang = get_lang(update.effective_user.id)
     if lang == "ar":
@@ -1218,7 +1155,6 @@ async def lib_handle_doc(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"✅ {doc.file_name}")
 
 # ===================== ADS TEMPLATE =====================
-
 async def ads_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lang = get_lang(update.effective_user.id)
     if lang == "ar":
@@ -1269,7 +1205,7 @@ async def ads_back_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def ads_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     pass
 
-# ===================== QURAN AUDIO (محدّث) =====================
+# ===================== QURAN AUDIO =====================
 RECITERS = {
     "alafasy": "ar.alafasy",
     "abdulbasit": "ar.abdulbasitmurattal",
@@ -1288,22 +1224,27 @@ RECITERS_FOLDERS = {
     "maher": "MaherAlMuaiqly128kbps",
     "saood": "Saood_ash-Shuraym_128kbps",
 }
+RECITERS_SURAHS = {
+    "alafasy": "https://server7.mp3quran.net/afs",
+    "abdulbasit": "https://server7.mp3quran.net/basit",
+    "maher": "https://server7.mp3quran.net/maher",
+    "saood": "https://server7.mp3quran.net/saood",
+}
 
-async def quran_get_gnum(surah, ayah):
-    try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            r = await client.get(f"https://api.alquran.cloud/v1/ayah/{surah}:{ayah}")
-            if r.status_code == 200:
-                return r.json().get("data", {}).get("number", 1)
-    except Exception:
-        pass
-    return 1
+def get_global_ayah(surah, ayah):
+    total = 0
+    for s in SURAHS:
+        if s[0] == surah:
+            return total + ayah
+        total += s[4]
+    return ayah
 
-def quran_audio_kb(lang, surah=1, ayah=1, gnum=1):
+def quran_audio_kb(lang, surah=1, ayah=1):
+    gnum = get_global_ayah(surah, ayah)
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🔊 استمع للآية" if lang=="ar" else "🔊 Listen Ayah",
             callback_data=f"q_audio_{surah}_{ayah}_{gnum}")],
-        [InlineKeyboardButton("🎧 استمع لأول الآية في السورة" if lang=="ar" else "🎧 First Ayah of Surah",
+        [InlineKeyboardButton("🎧 استمع للسورة" if lang=="ar" else "🎧 Listen Surah",
             callback_data=f"q_suraudio_{surah}")],
         [InlineKeyboardButton("🎙️ العفاسي", callback_data="q_rec_alafasy"),
          InlineKeyboardButton("🎙️ عبد الباسط", callback_data="q_rec_abdulbasit")],
@@ -1314,55 +1255,65 @@ def quran_audio_kb(lang, surah=1, ayah=1, gnum=1):
 
 async def quran_ayah_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
-    await q.answer()
+    await q.answer("🎵")
     parts = q.data.split("_")
-    surah, ayah, gnum = int(parts[2]), int(parts[3]), int(parts[4])
-    if gnum <= 1 and (surah != 1 or ayah != 1):
-        gnum = await quran_get_gnum(surah, ayah)
+    surah = int(parts[2])
+    ayah = int(parts[3])
+    gnum = int(parts[4])
     rec = context.user_data.get("reciter", "alafasy")
-    url = f"https://cdn.islamic.network/quran/audio/128/{RECITERS[rec]}/{gnum}.mp3"
+    reciter_id = RECITERS[rec]
+    url = f"https://cdn.islamic.network/quran/audio/128/{reciter_id}/{gnum}.mp3"
     try:
-        await q.message.reply_audio(audio=url, caption=f"🔊 الآية {surah}:{ayah}\n🎙️ {RECITERS_NAMES[rec]}")
+        await q.message.reply_audio(
+            audio=url,
+            caption=f"🔊 الآية {surah}:{ayah}\n🎙️ {RECITERS_NAMES[rec]}"
+        )
     except Exception:
-        await q.message.reply_text("⚠️ تعذّر تشغيل المقطع الصوتي حالياً، حاول مرة أخرى.")
+        await q.message.reply_text("⚠️ تعذر تشغيل الصوت — جرّب قارئ آخر 🎙️")
 
 async def quran_surah_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
-    await q.answer()
+    await q.answer("🎵")
     surah = int(q.data.split("_")[2])
     rec = context.user_data.get("reciter", "alafasy")
-    gnum = await quran_get_gnum(surah, 1)
-    url = f"https://cdn.islamic.network/quran/audio/128/{RECITERS[rec]}/{gnum}.mp3"
+    base = RECITERS_SURAHS.get(rec, RECITERS_SURAHS["alafasy"])
+    url = f"{base}/{surah:03d}.mp3"
     try:
-        await q.message.reply_audio(audio=url, caption=f"🎧 بداية سورة {surah} (الآية 1)\n🎙️ {RECITERS_NAMES[rec]}")
+        await q.message.reply_audio(
+            audio=url,
+            caption=f"🎧 سورة {SURAHS[surah-1][1]}\n🎙️ {RECITERS_NAMES[rec]}"
+        )
     except Exception:
-        await q.message.reply_text("⚠️ تعذّر تحميل الصوت، حاول مرة أخرى.")
+        folder = RECITERS_FOLDERS.get(rec, "Alafasy_128kbps")
+        fallback = f"https://everyayah.com/data/{folder}/{surah:03d}001.mp3"
+        try:
+            await q.message.reply_audio(audio=fallback, caption=f"🎧 سورة {surah}\n🎙️ {RECITERS_NAMES[rec]}")
+        except:
+            await q.message.reply_text("⚠️ تعذر تشغيل الصوت — جرّب قارئ آخر 🎙️")
 
 async def quran_pick_reciter(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
-    await q.answer()
+    await q.answer("✅")
     key = q.data.replace("q_rec_", "")
     context.user_data["reciter"] = key
-    lang = get_lang(q.from_user.id)
     surah = context.user_data.get("q_surah", 1)
     ayah = context.user_data.get("q_ayah", 1)
-    gnum = await quran_get_gnum(surah, ayah)
     await q.edit_message_text(
         f"✅ القارئ: {RECITERS_NAMES[key]}\n🎧 اختر آية أو سورة للاستماع",
-        reply_markup=quran_audio_kb(lang, surah, ayah, gnum)
+        reply_markup=quran_audio_kb("ar", surah, ayah)
     )
 
 async def quran_audio_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
-    lang = get_lang(q.from_user.id)
     surah = context.user_data.get("q_surah", 1)
     ayah = context.user_data.get("q_ayah", 1)
-    gnum = await quran_get_gnum(surah, ayah)
-    await q.message.reply_text("🎵 اختر ما تريد:", reply_markup=quran_audio_kb(lang, surah, ayah, gnum))
+    await q.message.reply_text(
+        "🎵 اختر ما تريد:",
+        reply_markup=quran_audio_kb("ar", surah, ayah)
+    )
 
 # ===================== QURAN TEMPLATE =====================
-
 QURAN_API = "https://api.alquran.cloud/v1"
 
 SURAHS = [
@@ -1450,6 +1401,7 @@ def quran_ayah_display(arabic, trans, translit, surah, ayah, lang):
     text += f"🔗 {surah}:{ayah}"
     return text
 
+# ✅ زر تغيير اللغة محذوف من قالب القرآن
 def quran_main_kb(lang, surah=1, ayah=1):
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("📖 السور" if lang=="ar" else "📖 Surahs", callback_data="q_surahs"),
@@ -1462,12 +1414,26 @@ def quran_main_kb(lang, surah=1, ayah=1):
         [InlineKeyboardButton("🎵 الصوت" if lang=="ar" else "🎵 Audio", callback_data="q_audio_menu")],
     ])
 
+# ✅ set_my_commands + set_chat_menu_button داخل quran_start مباشرة
 async def quran_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     conn = get_db()
     conn.execute("INSERT OR IGNORE INTO customers (user_id,username,first_name) VALUES (?,?,?)",
                  (uid, update.effective_user.username, update.effective_user.first_name))
     conn.commit(); conn.close()
+
+    try:
+        await context.bot.set_my_commands([
+            ("start", "🚀 ابدأ"),
+            ("help", "ℹ️ مساعدة"),
+        ])
+        await context.bot.set_chat_menu_button(
+            chat_id=update.effective_chat.id,
+            menu_button=MenuButtonCommands()
+        )
+    except:
+        pass
+
     if not has_lang(uid):
         await update.message.reply_text("🌐", reply_markup=lang_kb()); return
     lang = get_lang(uid)
@@ -1527,9 +1493,9 @@ async def quran_next_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if ayah > info[4]:
         if surah < 114: surah += 1; ayah = 1
         else: ayah = info[4]
+    lang = get_lang(q.from_user.id)
     context.user_data["q_surah"] = surah
     context.user_data["q_ayah"] = ayah
-    lang = get_lang(q.from_user.id)
     arabic, trans, translit = await quran_fetch_ayah(surah, ayah)
     if not arabic: await q.edit_message_text("⚠️"); return
     text = quran_ayah_display(arabic, trans, translit, surah, ayah, lang)
@@ -1545,9 +1511,9 @@ async def quran_prev_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             surah -= 1
             ayah = SURAHS[surah-1][4]
         else: ayah = 1
+    lang = get_lang(q.from_user.id)
     context.user_data["q_surah"] = surah
     context.user_data["q_ayah"] = ayah
-    lang = get_lang(q.from_user.id)
     arabic, trans, translit = await quran_fetch_ayah(surah, ayah)
     if not arabic: await q.edit_message_text("⚠️"); return
     text = quran_ayah_display(arabic, trans, translit, surah, ayah, lang)
@@ -1571,9 +1537,9 @@ async def quran_show_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     parts = q.data.split("_")
     surah = int(parts[2]); ayah = int(parts[3])
+    lang = get_lang(q.from_user.id)
     context.user_data["q_surah"] = surah
     context.user_data["q_ayah"] = ayah
-    lang = get_lang(q.from_user.id)
     arabic, trans, translit = await quran_fetch_ayah(surah, ayah)
     if not arabic: await q.edit_message_text("⚠️"); return
     text = quran_ayah_display(arabic, trans, translit, surah, ayah, lang)
@@ -1625,7 +1591,6 @@ async def quran_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text = quran_ayah_display(arabic, trans, translit, surah, ayah, lang)
         await update.message.reply_text(text, reply_markup=quran_main_kb(lang, surah, ayah), parse_mode="Markdown")
         return
-
     if context.user_data.get("q_searching"):
         context.user_data["q_searching"] = False
         lang = get_lang(update.effective_user.id)
@@ -1650,7 +1615,6 @@ async def quran_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(kb), parse_mode="Markdown")
 
 # ===================== ANTI-SCAM TEMPLATE =====================
-
 def init_anti_db():
     conn = get_db()
     conn.execute("""CREATE TABLE IF NOT EXISTS scammers (
@@ -1912,7 +1876,6 @@ async def anti_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
         msg = f"✅ **تم البلاغ!**\n\n👤 @{username}\n📝 {reason}" if lang=="ar" else f"✅ **Report submitted!**\n\n👤 @{username}\n📝 {reason}"
         await update.message.reply_text(msg, reply_markup=anti_kb(lang, update.effective_user.id), parse_mode="Markdown")
         return
-
     if context.user_data.get("a_checking"):
         context.user_data["a_checking"] = False
         lang = get_lang(update.effective_user.id)
@@ -1939,58 +1902,17 @@ async def anti_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(text, reply_markup=anti_kb(lang, update.effective_user.id), parse_mode="Markdown")
         return
 
-async def anti_scan_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not update.message or not update.message.text: return
-    text = update.message.text
-    found = is_suspicious(text)
-    if not found: return
-    lang = get_lang(update.effective_user.id)
-    uid = update.effective_user.id
-    username = update.effective_user.username or str(uid)
-    conn = get_db()
-    for f in found:
-        existing = conn.execute("SELECT id,report_count FROM suspicious_links WHERE bot_id=? AND link=?", (context.bot.id, f)).fetchone()
-        if existing:
-            conn.execute("UPDATE suspicious_links SET report_count=report_count+1 WHERE id=?", (existing["id"],))
-        else:
-            conn.execute("INSERT INTO suspicious_links (bot_id,link) VALUES (?,?)", (context.bot.id, f))
-    w = conn.execute("SELECT warn_count FROM warnings WHERE bot_id=? AND user_id=? AND chat_id=?",
-                     (context.bot.id, uid, update.effective_chat.id)).fetchone()
-    new_count = (w["warn_count"] + 1) if w else 1
-    if w:
-        conn.execute("UPDATE warnings SET warn_count=? WHERE id=?", (new_count, w["id"]))
-    else:
-        conn.execute("INSERT INTO warnings (bot_id,user_id,chat_id,warn_count) VALUES (?,?,?,1)",
-                     (context.bot.id, uid, update.effective_chat.id))
-    conn.commit(); conn.close()
-    if lang == "ar":
-        msg = f"⚠️ **تحذير!** @{username}\n\n🚨 محتوى مشبوه!\n📋 {', '.join(found)}\n\nالتحذيرات: {new_count}/3"
-    else:
-        msg = f"⚠️ **Warning!** @{username}\n\n🚨 Suspicious content!\n📋 {', '.join(found)}\n\nWarnings: {new_count}/3"
-    await update.message.reply_text(msg, parse_mode="Markdown")
-    if new_count >= 3:
-        try:
-            await context.bot.ban_chat_member(update.effective_chat.id, uid)
-            await update.message.reply_text(f"🚫 @{username}")
-        except: pass
-
 # ===================== MAIN =====================
 async def main():
     init_db()
     app = Application.builder().token(BOT_TOKEN).build()
-
-    # بوت المبيعات
     app.add_handler(CommandHandler("start", start_cmd))
     app.add_handler(CommandHandler("help", start_cmd))
-
-    # اللغة
     app.add_handler(CallbackQueryHandler(lang_cb, pattern="^lang_"))
     app.add_handler(CallbackQueryHandler(change_lang_cb, pattern="^change_lang$"))
     app.add_handler(CallbackQueryHandler(how_token_cb, pattern="^how_token$"))
     app.add_handler(CallbackQueryHandler(features_cb, pattern="^features$"))
     app.add_handler(CallbackQueryHandler(back_main_cb, pattern="^back_main$"))
-
-    # أزرار الشراء (مستقلة)
     app.add_handler(CallbackQueryHandler(buy_store_cb, pattern="^buy_store$"))
     app.add_handler(CallbackQueryHandler(buy_prot_cb, pattern="^buy_prot$"))
     app.add_handler(CallbackQueryHandler(buy_pub_cb, pattern="^buy_pub$"))
@@ -1998,23 +1920,14 @@ async def main():
     app.add_handler(CallbackQueryHandler(buy_ads_cb, pattern="^buy_ads$"))
     app.add_handler(CallbackQueryHandler(buy_quran_cb, pattern="^buy_quran$"))
     app.add_handler(CallbackQueryHandler(buy_anti_cb, pattern="^buy_anti$"))
-
-    # الدفع
     app.add_handler(PreCheckoutQueryHandler(pre_checkout_cb))
     app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, successful_payment_cb))
-
-    # التوكن
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_token))
-
-    # noop
     app.add_handler(CallbackQueryHandler(noop_cb, pattern="^noop$"))
-
     logger.info("Bot started!")
     await app.initialize()
     await app.start()
     await app.updater.start_polling()
-
-    # Keep running
     await asyncio.Event().wait()
 
 if __name__ == "__main__":
