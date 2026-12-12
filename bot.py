@@ -433,10 +433,6 @@ async def run_customer_bot(token, template):
         app.add_handler(CallbackQueryHandler(quran_juz_cb, pattern="^q_juz$"))
         app.add_handler(CallbackQueryHandler(quran_back_cb, pattern="^q_back$"))
         app.add_handler(CallbackQueryHandler(noop_cb, pattern="^noop$"))
-        app.add_handler(CallbackQueryHandler(quran_ayah_audio, pattern="^q_audio_"))
-        app.add_handler(CallbackQueryHandler(quran_surah_audio, pattern="^q_suraudio_"))
-        app.add_handler(CallbackQueryHandler(quran_pick_reciter, pattern="^q_rec_"))
-        app.add_handler(CallbackQueryHandler(quran_audio_menu, pattern="^q_audio_menu$"))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, quran_handle_msg))
 
     elif template == "anti":
@@ -1205,114 +1201,6 @@ async def ads_back_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def ads_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     pass
 
-# ===================== QURAN AUDIO =====================
-RECITERS = {
-    "alafasy": "ar.alafasy",
-    "abdulbasit": "ar.abdulbasitmurattal",
-    "maher": "ar.mahermuaiqly",
-    "saood": "ar.saoodshuraym",
-}
-RECITERS_NAMES = {
-    "alafasy": "مشاري العفاسي 🎙️",
-    "abdulbasit": "عبد الباسط 🎙️",
-    "maher": "ماهر المعيقلي 🎙️",
-    "saood": "سعد الغامدي 🎙️",
-}
-RECITERS_FOLDERS = {
-    "alafasy": "Alafasy_128kbps",
-    "abdulbasit": "Abdul_Basit_Murattal_192kbps",
-    "maher": "MaherAlMuaiqly128kbps",
-    "saood": "Saood_ash-Shuraym_128kbps",
-}
-RECITERS_SURAHS = {
-    "alafasy": "https://server7.mp3quran.net/afs",
-    "abdulbasit": "https://server7.mp3quran.net/basit",
-    "maher": "https://server7.mp3quran.net/maher",
-    "saood": "https://server7.mp3quran.net/saood",
-}
-
-def get_global_ayah(surah, ayah):
-    total = 0
-    for s in SURAHS:
-        if s[0] == surah:
-            return total + ayah
-        total += s[4]
-    return ayah
-
-def quran_audio_kb(lang, surah=1, ayah=1):
-    gnum = get_global_ayah(surah, ayah)
-    return InlineKeyboardMarkup([
-        [InlineKeyboardButton("🔊 استمع للآية" if lang=="ar" else "🔊 Listen Ayah",
-            callback_data=f"q_audio_{surah}_{ayah}_{gnum}")],
-        [InlineKeyboardButton("🎧 استمع للسورة" if lang=="ar" else "🎧 Listen Surah",
-            callback_data=f"q_suraudio_{surah}")],
-        [InlineKeyboardButton("🎙️ العفاسي", callback_data="q_rec_alafasy"),
-         InlineKeyboardButton("🎙️ عبد الباسط", callback_data="q_rec_abdulbasit")],
-        [InlineKeyboardButton("🎙️ ماهر المعيقلي", callback_data="q_rec_maher"),
-         InlineKeyboardButton("🎙️ سعد الغامدي", callback_data="q_rec_saood")],
-        [InlineKeyboardButton("🔙", callback_data="q_back")],
-    ])
-
-async def quran_ayah_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    await q.answer("🎵")
-    parts = q.data.split("_")
-    surah = int(parts[2])
-    ayah = int(parts[3])
-    gnum = int(parts[4])
-    rec = context.user_data.get("reciter", "alafasy")
-    reciter_id = RECITERS[rec]
-    url = f"https://cdn.islamic.network/quran/audio/128/{reciter_id}/{gnum}.mp3"
-    try:
-        await q.message.reply_audio(
-            audio=url,
-            caption=f"🔊 الآية {surah}:{ayah}\n🎙️ {RECITERS_NAMES[rec]}"
-        )
-    except Exception:
-        await q.message.reply_text("⚠️ تعذر تشغيل الصوت — جرّب قارئ آخر 🎙️")
-
-async def quran_surah_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    await q.answer("🎵")
-    surah = int(q.data.split("_")[2])
-    rec = context.user_data.get("reciter", "alafasy")
-    base = RECITERS_SURAHS.get(rec, RECITERS_SURAHS["alafasy"])
-    url = f"{base}/{surah:03d}.mp3"
-    try:
-        await q.message.reply_audio(
-            audio=url,
-            caption=f"🎧 سورة {SURAHS[surah-1][1]}\n🎙️ {RECITERS_NAMES[rec]}"
-        )
-    except Exception:
-        folder = RECITERS_FOLDERS.get(rec, "Alafasy_128kbps")
-        fallback = f"https://everyayah.com/data/{folder}/{surah:03d}001.mp3"
-        try:
-            await q.message.reply_audio(audio=fallback, caption=f"🎧 سورة {surah}\n🎙️ {RECITERS_NAMES[rec]}")
-        except:
-            await q.message.reply_text("⚠️ تعذر تشغيل الصوت — جرّب قارئ آخر 🎙️")
-
-async def quran_pick_reciter(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    await q.answer("✅")
-    key = q.data.replace("q_rec_", "")
-    context.user_data["reciter"] = key
-    surah = context.user_data.get("q_surah", 1)
-    ayah = context.user_data.get("q_ayah", 1)
-    await q.edit_message_text(
-        f"✅ القارئ: {RECITERS_NAMES[key]}\n🎧 اختر آية أو سورة للاستماع",
-        reply_markup=quran_audio_kb("ar", surah, ayah)
-    )
-
-async def quran_audio_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    await q.answer()
-    surah = context.user_data.get("q_surah", 1)
-    ayah = context.user_data.get("q_ayah", 1)
-    await q.message.reply_text(
-        "🎵 اختر ما تريد:",
-        reply_markup=quran_audio_kb("ar", surah, ayah)
-    )
-
 # ===================== QURAN TEMPLATE =====================
 QURAN_API = "https://api.alquran.cloud/v1"
 
@@ -1401,7 +1289,7 @@ def quran_ayah_display(arabic, trans, translit, surah, ayah, lang):
     text += f"🔗 {surah}:{ayah}"
     return text
 
-# ✅ زر تغيير اللغة محذوف من قالب القرآن
+# ✅ زر تغيير اللغة محذوف من قالب القرآن — بدون زر الصوت
 def quran_main_kb(lang, surah=1, ayah=1):
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("📖 السور" if lang=="ar" else "📖 Surahs", callback_data="q_surahs"),
@@ -1411,7 +1299,6 @@ def quran_main_kb(lang, surah=1, ayah=1):
          InlineKeyboardButton("التالي ⏩" if lang=="ar" else "Next ⏩", callback_data=f"q_next_{surah}_{ayah}")],
         [InlineKeyboardButton("⚡ جزء عم" if lang=="ar" else "⚡ Juz Amma", callback_data="q_juzamma"),
          InlineKeyboardButton("🌙 الأجزاء" if lang=="ar" else "🌙 Juz", callback_data="q_juz")],
-        [InlineKeyboardButton("🎵 الصوت" if lang=="ar" else "🎵 Audio", callback_data="q_audio_menu")],
     ])
 
 # ✅ set_my_commands + set_chat_menu_button داخل quran_start مباشرة
