@@ -188,7 +188,9 @@ def main_kb(lang):
         [InlineKeyboardButton("🚫 مكافحة النصب — 1000⭐" if lang=="ar" else "🚫 Anti-Scam — 1000⭐", callback_data="buy_anti")],
         [InlineKeyboardButton("🔑 كيف أحصل على التوكن؟" if lang=="ar" else "🔑 How to get token?", callback_data="how_token"),
          InlineKeyboardButton("⭐ المميزات" if lang=="ar" else "⭐ Features", callback_data="features")],
+        [InlineKeyboardButton("📢 قناة البوت" if lang=="ar" else "📢 Bot Channel", url="https://t.me/+65HDb1GFTR00MmM0")],
         [InlineKeyboardButton("🌐 " + ("تغيير اللغة" if lang=="ar" else "Change Language"), callback_data="change_lang")],
+
     ])
 
 PRICES = {"store": 750, "protection": 750, "publisher": 750, "library": 750, "ads": 1000, "quran": 200, "anti": 1000}
