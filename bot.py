@@ -1357,7 +1357,6 @@ def quran_main_kb(lang, surah=1, ayah=1):
          InlineKeyboardButton("التالي ⏩" if lang=="ar" else "Next ⏩", callback_data=f"q_next_{surah}_{ayah}")],
         [InlineKeyboardButton("⚡ جزء عم" if lang=="ar" else "⚡ Juz Amma", callback_data="q_juzamma"),
          InlineKeyboardButton("🌙 الأجزاء" if lang=="ar" else "🌙 Juz", callback_data="q_juz")],
-        [InlineKeyboardButton("🌐 " + ("تغيير اللغة" if lang=="ar" else "Change Language"), callback_data="q_changelang")],
     ])
 
 async def quran_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
