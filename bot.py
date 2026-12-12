@@ -23,7 +23,7 @@ OWNER_ID = int(os.getenv("OWNER_ID", "136598471"))
 logging.basicConfig(format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# ===================== DATABASE (مدمجة) =====================
+# ===================== DATABASE =====================
 DB_PATH = "database.db"
 
 def get_db():
@@ -919,7 +919,7 @@ async def store_handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE)
 async def prot_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     if not has_lang(uid):
-        await update.message.reply_text("🌐", reply_markup=lang_kb()); return
+        await update.effective_message.reply_text("🌐", reply_markup=lang_kb()); return
     lang = get_lang(uid)
     if lang == "ar":
         text = "🛡️ **بوت الحماية**\n\nأهلاً! أنا هنا لحماية مجموعتك.\n\n• تحذيرات • حظر • كتم\n• قواعد • ترحيب • مضاد للفيضان"
@@ -929,14 +929,22 @@ async def prot_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("⚙️ الإعدادات" if lang=="ar" else "⚙️ Settings", callback_data="p_settings")],
         [InlineKeyboardButton("🌐", callback_data="lang_ar")],
     ])
-    await update.message.reply_text(text, reply_markup=kb, parse_mode="Markdown")
+    await update.effective_message.reply_text(text, reply_markup=kb, parse_mode="Markdown")
 
 async def prot_lang_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     lang = q.data.replace("p_lang_", "").replace("lang_", "")
     set_lang(q.from_user.id, lang)
     await q.answer("✅")
-    await prot_start(update, context)
+    if lang == "ar":
+        text = "🛡️ **بوت الحماية**\n\nأهلاً! أنا هنا لحماية مجموعتك.\n\n• تحذيرات • حظر • كتم\n• قواعد • ترحيب • مضاد للفيضان"
+    else:
+        text = "🛡️ **Protection Bot**\n\nWelcome! I protect your group.\n\n• Warnings • Ban • Mute\n• Rules • Welcome • Anti-flood"
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("⚙️ الإعدادات" if lang=="ar" else "⚙️ Settings", callback_data="p_settings")],
+        [InlineKeyboardButton("🌐", callback_data="lang_ar")],
+    ])
+    await q.edit_message_text(text, reply_markup=kb, parse_mode="Markdown")
 
 async def prot_settings_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
@@ -957,7 +965,16 @@ async def prot_antilink_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def prot_back_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
-    await prot_start(update, context)
+    lang = get_lang(q.from_user.id)
+    if lang == "ar":
+        text = "🛡️ **بوت الحماية**\n\nأهلاً! أنا هنا لحماية مجموعتك.\n\n• تحذيرات • حظر • كتم\n• قواعد • ترحيب • مضاد للفيضان"
+    else:
+        text = "🛡️ **Protection Bot**\n\nWelcome! I protect your group.\n\n• Warnings • Ban • Mute\n• Rules • Welcome • Anti-flood"
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("⚙️ الإعدادات" if lang=="ar" else "⚙️ Settings", callback_data="p_settings")],
+        [InlineKeyboardButton("🌐", callback_data="lang_ar")],
+    ])
+    await q.edit_message_text(text, reply_markup=kb, parse_mode="Markdown")
 
 async def prot_warn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message.reply_to_message: return
@@ -1053,13 +1070,18 @@ async def pub_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text = "📢 **بوت النشر التلقائي**\n\nأهلاً! أرسل رسائلي لقنواتك تلقائياً.\n\n/addchannel — إضافة قناة\n/channels — القنوات\n/post — نشر\n/stats — إحصائيات"
     else:
         text = "📢 **Auto Publisher Bot**\n\nWelcome! I auto-post to your channels.\n\n/addchannel — Add channel\n/channels — Channels\n/post — Post\n/stats — Stats"
-    await update.message.reply_text(text, parse_mode="Markdown")
+    await update.effective_message.reply_text(text, parse_mode="Markdown")
 
 async def pub_lang_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     lang = q.data.replace("u_lang_", "").replace("lang_", "")
     set_lang(q.from_user.id, lang)
     await q.answer("✅")
+    if lang == "ar":
+        text = "📢 **بوت النشر التلقائي**\n\nأهلاً! أرسل رسائلي لقنواتك تلقائياً.\n\n/addchannel — إضافة قناة\n/channels — القنوات\n/post — نشر\n/stats — إحصائيات"
+    else:
+        text = "📢 **Auto Publisher Bot**\n\nWelcome! I auto-post to your channels.\n\n/addchannel — Add channel\n/channels — Channels\n/post — Post\n/stats — Stats"
+    await q.edit_message_text(text, parse_mode="Markdown")
 
 async def pub_addchannel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args: return
@@ -1121,13 +1143,18 @@ async def lib_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text = "📚 **مكتبة الملفات**\n\nأهلاً! تصفح الملفات.\n\n/addfile — إضافة ملف\n/files — الملفات\n/search — بحث"
     else:
         text = "📚 **File Library**\n\nWelcome! Browse files.\n\n/addfile — Add file\n/files — Files\n/search — Search"
-    await update.message.reply_text(text, parse_mode="Markdown")
+    await update.effective_message.reply_text(text, parse_mode="Markdown")
 
 async def lib_lang_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     lang = q.data.replace("l_lang_", "").replace("lang_", "")
     set_lang(q.from_user.id, lang)
     await q.answer("✅")
+    if lang == "ar":
+        text = "📚 **مكتبة الملفات**\n\nأهلاً! تصفح الملفات.\n\n/addfile — إضافة ملف\n/files — الملفات\n/search — بحث"
+    else:
+        text = "📚 **File Library**\n\nWelcome! Browse files.\n\n/addfile — Add file\n/files — Files\n/search — Search"
+    await q.edit_message_text(text, parse_mode="Markdown")
 
 async def lib_addfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("📎 أرسل الملف:")
@@ -1201,13 +1228,18 @@ async def ads_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text = "💰 **الإعلانات المدفوعة**\n\nأهلاً! اشترِ إعلانك في القنوات.\n\n/addchannel — إضافة قناة\n/buyad — شراء إعلان\n/myads — إعلاناتي"
     else:
         text = "💰 **Paid Ads**\n\nWelcome! Buy your ad in channels.\n\n/addchannel — Add channel\n/buyad — Buy ad\n/myads — My ads"
-    await update.message.reply_text(text, parse_mode="Markdown")
+    await update.effective_message.reply_text(text, parse_mode="Markdown")
 
 async def ads_lang_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     lang = q.data.replace("d_lang_", "").replace("lang_", "")
     set_lang(q.from_user.id, lang)
     await q.answer("✅")
+    if lang == "ar":
+        text = "💰 **الإعلانات المدفوعة**\n\nأهلاً! اشترِ إعلانك في القنوات.\n\n/addchannel — إضافة قناة\n/buyad — شراء إعلان\n/myads — إعلاناتي"
+    else:
+        text = "💰 **Paid Ads**\n\nWelcome! Buy your ad in channels.\n\n/addchannel — Add channel\n/buyad — Buy ad\n/myads — My ads"
+    await q.edit_message_text(text, parse_mode="Markdown")
 
 async def ads_addchannel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args: return
@@ -1275,9 +1307,10 @@ def quran_audio_kb(lang, surah=1, ayah=1, gnum=1):
          InlineKeyboardButton("🎙️ عبد الباسط", callback_data="q_rec_abdulbasit")],
         [InlineKeyboardButton("🎙️ ماهر المعيقلي", callback_data="q_rec_maher"),
          InlineKeyboardButton("🎙️ سعد الغامدي", callback_data="q_rec_saood")],
+        [InlineKeyboardButton("🔙", callback_data="q_back")],
     ])
 
-async def quran_ayah_audio(update, context):
+async def quran_ayah_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
     parts = q.data.split("_")
@@ -1286,7 +1319,7 @@ async def quran_ayah_audio(update, context):
     url = f"https://cdn.islamic.network/quran/audio/128/{RECITERS[rec]}/{gnum}.mp3"
     await q.message.reply_audio(audio=url, caption=f"🔊 الآية {surah}:{ayah}\n🎙️ {RECITERS_NAMES[rec]}")
 
-async def quran_surah_audio(update, context):
+async def quran_surah_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
     surah = int(q.data.split("_")[2])
@@ -1295,17 +1328,17 @@ async def quran_surah_audio(update, context):
     url = f"https://everyayah.com/data/{folder}/{surah:03d}001.mp3"
     await q.message.reply_audio(audio=url, caption=f"🎧 سورة {surah}\n🎙️ {RECITERS_NAMES[rec]}")
 
-async def quran_pick_reciter(update, context):
+async def quran_pick_reciter(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
-    key = q.data.split("_")[2]
+    key = q.data.replace("q_rec_", "")
     context.user_data["reciter"] = key
     await q.edit_message_text(
         f"✅ القارئ: {RECITERS_NAMES[key]}\n🎧 اختر آية أو سورة للاستماع",
         reply_markup=quran_audio_kb("ar")
     )
 
-async def quran_audio_menu(update, context):
+async def quran_audio_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
     await q.message.reply_text("🎵 اختر ما تريد:", reply_markup=quran_audio_kb("ar"))
@@ -1413,22 +1446,28 @@ def quran_main_kb(lang, surah=1, ayah=1):
 
 async def quran_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
+    conn = get_db()
+    conn.execute("INSERT OR IGNORE INTO customers (user_id,username,first_name) VALUES (?,?,?)",
+                 (uid, update.effective_user.username, update.effective_user.first_name))
+    conn.commit(); conn.close()
     if not has_lang(uid):
-        await update.message.reply_text("🌐", reply_markup=lang_kb()); return
+        await update.effective_message.reply_text("🌐 اختر اللغة / Select Language:", reply_markup=lang_kb())
+        return
     lang = get_lang(uid)
     text = "📖 **القرآن الكريم**\n\nمرحباً! اختر من القائمة:" if lang=="ar" else "📖 **The Holy Quran**\n\nWelcome! Choose from menu:"
-    await update.message.reply_text(text, reply_markup=quran_main_kb(lang), parse_mode="Markdown")
+    await update.effective_message.reply_text(text, reply_markup=quran_main_kb(lang), parse_mode="Markdown")
 
 async def quran_lang_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     lang = q.data.replace("q_lang_", "").replace("lang_", "")
     set_lang(q.from_user.id, lang)
     await q.answer("✅")
-    await quran_start(update, context)
+    text = "📖 **القرآن الكريم**\n\nمرحباً! اختر من القائمة:" if lang=="ar" else "📖 **The Holy Quran**\n\nWelcome! Choose from menu:"
+    await q.edit_message_text(text, reply_markup=quran_main_kb(lang), parse_mode="Markdown")
 
 async def quran_changelang(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
-    await q.edit_message_text("🌐", reply_markup=lang_kb())
+    await q.edit_message_text("🌐 اختر اللغة / Select Language:", reply_markup=lang_kb())
 
 async def quran_surahs_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
@@ -1642,20 +1681,24 @@ async def anti_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     init_anti_db()
     if not has_lang(uid):
-        await update.message.reply_text("🌐", reply_markup=lang_kb()); return
+        await update.effective_message.reply_text("🌐", reply_markup=lang_kb()); return
     lang = get_lang(uid)
     if lang == "ar":
         text = "🚫 **مكافحة النصب والاحتيال**\n\nمرحباً! أنا هنا لحمايتك.\n\n• بلاغ عن نصاب\n• فحص أي مستخدم\n• كشف الروابط المشبوهة\n• نصائح أمان"
     else:
         text = "🚫 **Anti-Scam Protection**\n\nWelcome! I protect you.\n\n• Report scammers\n• Check any user\n• Detect suspicious links\n• Safety tips"
-    await update.message.reply_text(text, reply_markup=anti_kb(lang, uid), parse_mode="Markdown")
+    await update.effective_message.reply_text(text, reply_markup=anti_kb(lang, uid), parse_mode="Markdown")
 
 async def anti_lang_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     lang = q.data.replace("a_lang_", "").replace("lang_", "")
     set_lang(q.from_user.id, lang)
     await q.answer("✅")
-    await anti_start(update, context)
+    if lang == "ar":
+        text = "🚫 **مكافحة النصب والاحتيال**\n\nمرحباً! أنا هنا لحمايتك.\n\n• بلاغ عن نصاب\n• فحص أي مستخدم\n• كشف الروابط المشبوهة\n• نصائح أمان"
+    else:
+        text = "🚫 **Anti-Scam Protection**\n\nWelcome! I protect you.\n\n• Report scammers\n• Check any user\n• Detect suspicious links\n• Safety tips"
+    await q.edit_message_text(text, reply_markup=anti_kb(lang, q.from_user.id), parse_mode="Markdown")
 
 async def anti_changelang(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
@@ -1815,7 +1858,13 @@ async def anti_rm_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def anti_back_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
-    await anti_start(update, context)
+    uid = q.from_user.id
+    lang = get_lang(uid)
+    if lang == "ar":
+        text = "🚫 **مكافحة النصب والاحتيال**\n\nمرحباً! أنا هنا لحمايتك.\n\n• بلاغ عن نصاب\n• فحص أي مستخدم\n• كشف الروابط المشبوهة\n• نصائح أمان"
+    else:
+        text = "🚫 **Anti-Scam Protection**\n\nWelcome! I protect you.\n\n• Report scammers\n• Check any user\n• Detect suspicious links\n• Safety tips"
+    await q.edit_message_text(text, reply_markup=anti_kb(lang, uid), parse_mode="Markdown")
 
 async def anti_warn_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message.reply_to_message: return
@@ -1923,12 +1972,6 @@ async def main():
     app.add_handler(CommandHandler("start", start_cmd))
     app.add_handler(CommandHandler("help", start_cmd))
 
-    # الصوت (في بوت المبيعات)
-    app.add_handler(CallbackQueryHandler(quran_ayah_audio, pattern=r"^q_audio_"))
-    app.add_handler(CallbackQueryHandler(quran_surah_audio, pattern=r"^q_suraudio_"))
-    app.add_handler(CallbackQueryHandler(quran_pick_reciter, pattern=r"^q_rec_"))
-    app.add_handler(CallbackQueryHandler(quran_audio_menu, pattern=r"^q_audio_menu$"))
-
     # اللغة
     app.add_handler(CallbackQueryHandler(lang_cb, pattern="^lang_"))
     app.add_handler(CallbackQueryHandler(change_lang_cb, pattern="^change_lang$"))
@@ -1936,7 +1979,7 @@ async def main():
     app.add_handler(CallbackQueryHandler(features_cb, pattern="^features$"))
     app.add_handler(CallbackQueryHandler(back_main_cb, pattern="^back_main$"))
 
-    # أزرار الشراء (مستقلة)
+    # أزرار الشراء
     app.add_handler(CallbackQueryHandler(buy_store_cb, pattern="^buy_store$"))
     app.add_handler(CallbackQueryHandler(buy_prot_cb, pattern="^buy_prot$"))
     app.add_handler(CallbackQueryHandler(buy_pub_cb, pattern="^buy_pub$"))
