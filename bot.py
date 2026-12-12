@@ -459,7 +459,6 @@ async def run_customer_bot(token, template):
         app.add_handler(CommandHandler("start", quran_start))
         app.add_handler(CommandHandler("help", quran_start))
         app.add_handler(CallbackQueryHandler(quran_lang_cb, pattern="^(q_lang_|lang_)"))
-        app.add_handler(CallbackQueryHandler(quran_changelang, pattern="^q_changelang$"))
         app.add_handler(CallbackQueryHandler(quran_surahs_cb, pattern="^q_surahs$"))
         app.add_handler(CallbackQueryHandler(quran_page_cb, pattern="^q_page_"))
         app.add_handler(CallbackQueryHandler(quran_surah_cb, pattern="^q_surah_"))
@@ -472,12 +471,22 @@ async def run_customer_bot(token, template):
         app.add_handler(CallbackQueryHandler(quran_juz_cb, pattern="^q_juz$"))
         app.add_handler(CallbackQueryHandler(quran_back_cb, pattern="^q_back$"))
         app.add_handler(CallbackQueryHandler(noop_cb, pattern="^noop$"))
-        # ===== أزرار الصوت (إضافة) =====
+        # ===== أزرار الصوت =====
         app.add_handler(CallbackQueryHandler(quran_ayah_audio, pattern="^q_audio_"))
         app.add_handler(CallbackQueryHandler(quran_surah_audio, pattern="^q_suraudio_"))
         app.add_handler(CallbackQueryHandler(quran_pick_reciter, pattern="^q_rec_"))
         app.add_handler(CallbackQueryHandler(quran_audio_menu, pattern="^q_audio_menu$"))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, quran_handle_msg))
+
+        # ✅ أوامر القائمة /start و /help
+        from telegram import MenuButtonCommands
+        async def quran_post_init(application):
+            await application.bot.set_my_commands([
+                ("start", "🚀 ابدأ"),
+                ("help", "ℹ️ مساعدة"),
+            ])
+            await application.bot.set_chat_menu_button(menu_button=MenuButtonCommands())
+        app.post_init = quran_post_init
 
     elif template == "anti":
         init_anti_db()
@@ -1263,7 +1272,7 @@ async def ads_back_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def ads_handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     pass
 
-# ===================== QURAN AUDIO (إضافة جديدة) =====================
+# ===================== QURAN AUDIO (إضافة) =====================
 RECITERS = {
     "alafasy": "ar.alafasy",
     "abdulbasit": "ar.abdulbasitmurattal",
@@ -1428,7 +1437,6 @@ def quran_main_kb(lang, surah=1, ayah=1):
         [InlineKeyboardButton("⚡ جزء عم" if lang=="ar" else "⚡ Juz Amma", callback_data="q_juzamma"),
          InlineKeyboardButton("🌙 الأجزاء" if lang=="ar" else "🌙 Juz", callback_data="q_juz")],
         [InlineKeyboardButton("🎵 الصوت" if lang=="ar" else "🎵 Audio", callback_data="q_audio_menu")],
-        [InlineKeyboardButton("🌐 " + ("تغيير اللغة" if lang=="ar" else "Change Language"), callback_data="q_changelang")],
     ])
 
 async def quran_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1450,10 +1458,6 @@ async def quran_lang_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.answer("✅")
     text = "📖 **القرآن الكريم**\n\nمرحباً! اختر من القائمة:" if lang=="ar" else "📖 **The Holy Quran**\n\nWelcome! Choose from menu:"
     await q.edit_message_text(text, reply_markup=quran_main_kb(lang), parse_mode="Markdown")
-
-async def quran_changelang(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query; await q.answer()
-    await q.edit_message_text("🌐", reply_markup=lang_kb())
 
 async def quran_surahs_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
